@@ -1,0 +1,72 @@
+name: Build crDroid 13 A64 GSI
+
+on:
+  workflow_dispatch:
+    inputs:
+      patch_url:
+        description: "Direct URL to a verified Android 13 A64 patch (required; do not use Android 16 patch)"
+        required: true
+        type: string
+      runner_labels:
+        description: 'JSON array of runner labels (default: ["self-hosted","linux","x64","android-builder"])'
+        required: true
+        default: '["self-hosted","linux","x64","android-builder"]'
+        type: string
+      jobs:
+        description: "Parallel build jobs (0 = use nproc)"
+        required: false
+        default: "0"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crdroid13-a64-gsi
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ${{ fromJSON(inputs.runner_labels) }}
+    timeout-minutes: 360
+    env:
+      PATCH_URL: ${{ inputs.patch_url }}
+      RCLONE_CONFIG: ${{ secrets.RCLONE_CONFIG }}
+      WORK_DIR: ${{ github.workspace }}/work/android
+      OUT_DIR: ${{ github.workspace }}/out
+      GDRIVE_REMOTE_ROOT: gdrive:gsi-builder
+      MIN_DISK_GB: "250"
+      MIN_RAM_GB: "28"
+      MIN_CPUS: "8"
+    steps:
+      - name: Checkout builder
+        uses: actions/checkout@v4
+
+      - name: Check runner resources
+        run: bash scripts/runner-check.sh
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            git git-lfs gnupg gperf imagemagick lib32ncurses-dev lib32readline-dev \
+            lib32z1-dev libelf-dev liblz4-tool libncurses-dev libsdl1.2-dev \
+            libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool \
+            squashfs-tools unzip xsltproc zip zlib1g-dev python3 python-is-python3 \
+            openjdk-11-jdk
+          git lfs install
+
+      - name: Build crDroid GSI
+        run: bash scripts/build.sh
+
+      - name: Upload GSI artifact
+        if: always() && hashFiles('out/**') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: crDroid-13-A64-GSI-${{ github.run_number }}
+          path: |
+            out/system.img*
+            out/SHA256SUMS
+          if-no-files-found: warn
+          retention-days: 14
