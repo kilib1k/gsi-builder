@@ -8,18 +8,21 @@ source "$ROOT_DIR/config/build.env"
 WORK_DIR="${WORK_DIR:-$ROOT_DIR/work/android}"
 OUT_DIR="${OUT_DIR:-$ROOT_DIR/out}"
 PATCH_URL="${PATCH_URL:-}"
+GSI_MANIFEST_URL="${GSI_MANIFEST_URL:-}"
+GSI_MANIFEST_BRANCH="${GSI_MANIFEST_BRANCH:-}"
 JOBS="${JOBS:-$(nproc)}"
 
 mkdir -p "$WORK_DIR" "$OUT_DIR"
 cd "$WORK_DIR"
 
+if [[ -z "$GSI_MANIFEST_URL" || -z "$GSI_MANIFEST_BRANCH" ]]; then
+  echo "::error::GSI_MANIFEST_URL and GSI_MANIFEST_BRANCH are required."
+  echo "The crDroid 13.0 manifest alone is a device-ROM source tree, not a complete GSI build setup."
+  exit 2
+fi
 if [[ -z "$PATCH_URL" ]]; then
-  cat >&2 <<'EOF'
-::error::PATCH_URL is required.
-No verified Android 13 A64 patchset has been identified yet. Do not use the
-Android 16 A64 patch blindly on Android 13. Supply a patch that is confirmed
-to apply to the crDroid 13.0 / TrebleDroid source tree.
-EOF
+  echo "::error::PATCH_URL is required (verified Android 13 A64 conversion patch)."
+  echo "Do not blindly reuse the Android 16 A64 patch."
   exit 2
 fi
 
@@ -34,8 +37,15 @@ if [[ ! -d .repo ]]; then
   repo init -u "$ROM_MANIFEST_URL" -b "$ROM_BRANCH" --git-lfs --no-clone-bundle
 fi
 
-# Restore the optional repo metadata cache, then sync locally.
 "$ROOT_DIR/scripts/drive.sh" pull-cache || true
+mkdir -p .repo/local_manifests
+if [[ ! -d .repo/local_manifests/.git ]]; then
+  git clone --depth=1 --branch "$GSI_MANIFEST_BRANCH" "$GSI_MANIFEST_URL" .repo/local_manifests
+else
+  git -C .repo/local_manifests fetch --depth=1 origin "$GSI_MANIFEST_BRANCH"
+  git -C .repo/local_manifests checkout -f FETCH_HEAD
+fi
+
 repo sync -c --force-sync --no-clone-bundle -j"$JOBS"
 
 PATCH_FILE="$WORK_DIR/android13-a64.patch"
