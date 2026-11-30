@@ -1,44 +1,52 @@
 # gsi-builder
 
-Автоматическая сборка crDroid GSI для устройств с 32-битным userspace.
+Автоматизация сборки crDroid GSI для устройств с 32-битным userspace.
 
 ## Цель первой сборки
 
 - ROM: crDroid 9.x
 - Android: 13
 - Архитектура: **A64 (ARM32 userspace / Binder64)**
-- Target-кандидат: `a64_bvN4` (нужно подтвердить для ветки Android 13)
-- Формат: system image, vanilla, ext4
+- Target-кандидат: `a64_bvN4` (не подтверждён для Android 13)
+- Сборка: vanilla, ext4, `systemimage`
 
-> Важно: A64 — это не ARM64 userspace. Вывод Redmi A1+ подтверждает 32-битный userspace (`armeabi-v7a`, `zygote32`), но сам по себе не доказывает Binder64. A64 выбран как целевая конфигурация по запросу; до проверки Binder и успешной загрузки образ не считается совместимым.
+> Redmi A1+ сообщает `armeabi-v7a` и `zygote32`, то есть установленная система 32-битная. Это ещё не доказывает Binder64. A64 выбран как целевая архитектура по запросу; совместимость образа нужно подтвердить отдельно.
 
-## Статус
+## Текущий статус: build scaffold
 
-Инфраструктура проекта подготавливается. Ветка crDroid `13.0` существует, но найденная публичная инструкция с `a64_bvN4` и A64-патчем относится к более новой ветке Android 16. Этот патч нельзя автоматически применять к Android 13. Поэтому workflow требует явно передать совместимый Android 13 A64 patch URL и завершится с понятной ошибкой, если он не указан. Никаких неподтверждённых патчей в исходники не вшито.
+Ветка crDroid `13.0` существует, но её README описывает обычную device-ROM сборку, а не GSI. Ветка GSI helper-репозитория, где документированы `a64_bvN4` и A64-патч, относится к Android 16. Поэтому нельзя честно утверждать, что одной команды `repo init` на crDroid 13 достаточно для A64 GSI.
+
+Workflow уже подготовлен, но для реальной сборки Android 13 нужны **две проверенные вещи**:
+1. GSI local-manifest repository и branch, добавляющие Treble/GSI build targets в Android 13 tree.
+2. A64 conversion patch, который применяется к этому Android 13 tree.
+
+Обе зависимости передаются вручную в workflow inputs, чтобы не зашивать неподтверждённые ссылки. Скрипт проверяет patch через `git apply --check` до применения.
 
 ## Запуск
 
-1. Подготовить Linux x86_64 self-hosted GitHub Actions runner с метками:
-   `self-hosted`, `linux`, `x64`, `android-builder`.
-2. Рекомендуемый минимум для полноценной сборки: 8+ CPU threads, 32 GB RAM и 250 GB свободного SSD; больше — лучше.
-3. В Settings → Secrets and variables → Actions добавить секрет `RCLONE_CONFIG` (необязательно). Это полный конфиг rclone в формате INI, с remote с именем `gdrive`.
-4. В Actions запустить **Build crDroid 13 A64 GSI** и передать URL проверенного A64 patch для Android 13.
-5. Результат появится в workflow artifacts; при настроенном Drive также будет скопирован в Google Drive.
+1. Нужен Linux x86_64 self-hosted GitHub Actions runner с labels `self-hosted`, `linux`, `x64`, `android-builder`.
+2. Рекомендуется 8+ CPU threads, 32 GB RAM и минимум 250 GB свободного SSD.
+3. При необходимости добавьте Actions secret `RCLONE_CONFIG`: полный rclone INI config с remote `gdrive`.
+4. Откройте Actions → **Build crDroid 13 A64 GSI** и передайте:
+   - `gsi_manifest_url`
+   - `gsi_manifest_branch`
+   - `patch_url`
+5. Результат появится в workflow artifacts; если настроен rclone, копия попадёт в Google Drive.
 
-Стандартные GitHub-hosted runners не подходят: у них слишком мало диска и RAM. Google Drive используется как внешнее хранилище/кэш, а не как рабочая файловая система сборки.
+Обычный GitHub-hosted runner не подходит для полной Android-сборки из-за ограниченных ресурсов. Google Drive — хранилище кэша и результатов, не замена локальному SSD runner'а.
 
 ## Secrets
 
-- `RCLONE_CONFIG` — необязательный полный конфиг rclone (INI). Не коммитьте credentials или токены в репозиторий.
+- `RCLONE_CONFIG` — необязательный полный конфиг rclone. Не коммитьте credentials, OAuth tokens или service-account JSON.
 
 ## Структура
 
 - `.github/workflows/build-gsi.yml` — ручной workflow.
-- `config/build.env` — параметры первой сборки.
-- `scripts/build.sh` — repo sync, подготовка target, сборка и экспорт.
+- `config/build.env` — базовые параметры crDroid.
+- `scripts/build.sh` — sync, manifest, patch, build и экспорт.
 - `scripts/runner-check.sh` — проверка ресурсов runner.
-- `scripts/drive.sh` — необязательная синхронизация кэша и результатов с Google Drive.
+- `scripts/drive.sh` — необязательная интеграция Google Drive.
 
 ## Безопасность
 
-Не вставляйте OAuth tokens, service-account JSON или пароли в workflow inputs, логи или коммиты. Используйте GitHub Secrets.
+Не передавайте секреты через workflow inputs и не печатайте их в логах.
