@@ -47,6 +47,7 @@ else
 fi
 
 repo sync -c --force-sync --no-clone-bundle -j"$JOBS"
+"$ROOT_DIR/scripts/drive.sh" push-cache
 
 PATCH_FILE="$WORK_DIR/android13-a64.patch"
 curl -fL --retry 3 "$PATCH_URL" -o "$PATCH_FILE"
