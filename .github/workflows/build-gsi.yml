@@ -3,19 +3,22 @@ name: Build crDroid 13 A64 GSI
 on:
   workflow_dispatch:
     inputs:
+      gsi_manifest_url:
+        description: "Git URL of an Android 13-compatible Treble/GSI local-manifest repository"
+        required: true
+        type: string
+      gsi_manifest_branch:
+        description: "Branch of that GSI manifest"
+        required: true
+        type: string
       patch_url:
-        description: "Direct URL to a verified Android 13 A64 patch (required; do not use Android 16 patch)"
+        description: "Direct URL to an Android 13-compatible A64 conversion patch"
         required: true
         type: string
       runner_labels:
         description: 'JSON array of runner labels (default: ["self-hosted","linux","x64","android-builder"])'
         required: true
         default: '["self-hosted","linux","x64","android-builder"]'
-        type: string
-      jobs:
-        description: "Parallel build jobs (0 = use nproc)"
-        required: false
-        default: "0"
         type: string
 
 permissions:
@@ -30,6 +33,8 @@ jobs:
     runs-on: ${{ fromJSON(inputs.runner_labels) }}
     timeout-minutes: 360
     env:
+      GSI_MANIFEST_URL: ${{ inputs.gsi_manifest_url }}
+      GSI_MANIFEST_BRANCH: ${{ inputs.gsi_manifest_branch }}
       PATCH_URL: ${{ inputs.patch_url }}
       RCLONE_CONFIG: ${{ secrets.RCLONE_CONFIG }}
       WORK_DIR: ${{ github.workspace }}/work/android
