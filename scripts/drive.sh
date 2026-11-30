@@ -24,6 +24,11 @@ case "$MODE" in
     mkdir -p "$WORK_DIR/.repo"
     rclone copy "$REMOTE_ROOT/cache/" "$WORK_DIR/.repo/" --create-empty-src-dirs --transfers 8 --checkers 16 || true
     ;;
+  push-cache)
+    if [[ -d "$WORK_DIR/.repo" ]]; then
+      rclone copy "$WORK_DIR/.repo/" "$REMOTE_ROOT/cache/" --transfers 8 --checkers 16
+    fi
+    ;;
   push-artifacts)
     if [[ -d "$OUT_DIR" ]]; then
       rclone copy "$OUT_DIR/" "$REMOTE_ROOT/artifacts/$GITHUB_RUN_NUMBER/" --transfers 8 --checkers 16
