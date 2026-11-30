@@ -1,0 +1,9 @@
+.repo/
+out/
+work/
+*.img
+*.zip
+*.tar
+*.tar.zst
+rclone.conf
+.env
